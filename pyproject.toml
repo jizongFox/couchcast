@@ -1,0 +1,28 @@
+[project]
+name = "projector"
+version = "0.1.0"
+description = "Cast videos, audio, web links, images, slides and the desktop to an AirPlay TV"
+readme = "README.md"
+authors = [
+    { name = "Jizong Peng", email = "jizong.peng.ca@gmail.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "yt-dlp[default]>=2026.12.12",
+    "zeroconf>=0.154.1",
+]
+
+[project.scripts]
+projector = "projector.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11.16,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.ruff]
+line-length = 110
