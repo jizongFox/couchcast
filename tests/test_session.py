@@ -39,6 +39,7 @@ def cli(tmp_path):
     environment = os.environ | {
         "COUCHCAST_DOUBLETAKE": str(fake),
         "XDG_RUNTIME_DIR": str(tmp_path),
+        "XDG_CONFIG_HOME": str(tmp_path / "config"),  # never touch the real pairing file
         "FAKE_LOG": str(tmp_path / "fake.log"),
     }
     started = []
@@ -172,6 +173,22 @@ def test_ctrl_c_does_not_interrupt_the_player_twice(cli, samples):
     os.kill(process.pid, signal.SIGINT)
     assert process.wait(timeout=20) == 130
     assert len(cli.lines("interrupted")) == 1
+
+
+@pytest.mark.parametrize(("flags", "remembered"), [((), False), (("--same-screen",), True)])
+def test_desktop_asks_for_the_screen_unless_told_otherwise(cli, tmp_path, flags, remembered):
+    credentials = tmp_path / "config" / "doubletake" / "credentials.json"
+    credentials.parent.mkdir(parents=True)
+    pairing = {"pairing_id": "me", "ed25519_seed": "secret", "restore_token": "laptop screen"}
+    credentials.write_text(json.dumps({"tv": pairing}))
+    credentials.chmod(0o600)
+
+    cli.start("desktop", *flags)
+    cli.wait_for(lambda: cli.lines("args"))
+    saved = json.loads(credentials.read_text())["tv"]
+    assert ("restore_token" in saved) == remembered
+    assert saved["pairing_id"] == "me" and saved["ed25519_seed"] == "secret"
+    assert credentials.stat().st_mode & 0o777 == 0o600
 
 
 def test_next_plays_after_the_current_one(cli, samples):

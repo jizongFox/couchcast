@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import json
 import os
 import platform
 import shutil
@@ -22,6 +23,23 @@ ARCHIVES = {
 def installed_path() -> Path:
     data = Path(os.environ.get("XDG_DATA_HOME") or "~/.local/share").expanduser()
     return data / "couchcast" / "doubletake"
+
+
+def forget_screen() -> None:
+    """Drop the remembered screen choice, so that the system asks which screen to share."""
+    # doubletake keeps the portal's restore token next to each TV's pairing keys.
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or "~/.config").expanduser()
+    path = config / "doubletake" / "credentials.json"
+    try:
+        devices = json.loads(path.read_text())
+    except FileNotFoundError:
+        return
+    if not [device for device in devices.values() if device.pop("restore_token", None)]:
+        return
+    staged = path.with_suffix(".new")
+    staged.touch(mode=0o600)
+    staged.write_text(json.dumps(devices, indent=2))
+    staged.replace(path)
 
 
 def find() -> str:

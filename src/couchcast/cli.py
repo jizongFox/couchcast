@@ -69,6 +69,9 @@ def build_parser() -> argparse.ArgumentParser:
     later.add_argument("sources", nargs="+", metavar="FILE_OR_URL")
     desktop = command("desktop", "mirror a screen together with the computer's sound")
     desktop.add_argument("--no-audio", action="store_true", help="picture only")
+    desktop.add_argument(
+        "--same-screen", action="store_true", help="share the screen chosen last time without asking"
+    )
     command("audio", "send only the computer's sound")
     command("status", "what is playing, and where")
     for name, text in (("forward", "jump ahead, e.g. forward 15m"), ("back", "jump back, e.g. back 30s")):
@@ -167,7 +170,9 @@ def _desktop(args: argparse.Namespace) -> None:
         print(f"couchcast: casting without sound. {PACTL_HINT}", file=sys.stderr)
         silent = True
     receiver = discovery.resolve(args.device)
-    print("choose the screen to share in the dialog that opens")
+    if not args.same_screen:
+        doubletake.forget_screen()
+        print("choose the screen to share in the dialog that opens")
     session.run(
         receiver,
         [lambda _: media.Playback("desktop")],
