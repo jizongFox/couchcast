@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from zeroconf import IPVersion, ServiceBrowser, Zeroconf
 
-from projector import ProjectorError
+from couchcast import CouchcastError
 
 SERVICE = "_airplay._tcp.local."
 
@@ -59,9 +59,9 @@ def resolve(device: str | None) -> Receiver:
     if len(matches) == 1:
         return matches[0]
     if not matches:
-        raise ProjectorError(
+        raise CouchcastError(
             "no AirPlay receiver found. Check that the TV is on, AirPlay is enabled and both "
             "are on the same network, or pass its address with -d."
         )
     listing = "\n".join(f"  {r.name}  {r.host}" for r in matches)
-    raise ProjectorError(f"several receivers found, choose one with -d:\n{listing}")
+    raise CouchcastError(f"several receivers found, choose one with -d:\n{listing}")

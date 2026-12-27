@@ -12,8 +12,8 @@ import threading
 import time
 from pathlib import Path
 
-from projector import ProjectorError, doubletake
-from projector.media import Playback
+from couchcast import CouchcastError, doubletake
+from couchcast.media import Playback
 
 # Seconds from starting doubletake until the TV shows the first picture.
 STARTUP = 3.0
@@ -28,8 +28,8 @@ def format_time(seconds: float) -> str:
 
 
 def state_dir() -> Path:
-    base = os.environ.get("XDG_RUNTIME_DIR") or f"{tempfile.gettempdir()}/projector-{os.getuid()}"
-    return Path(base) / "projector"
+    base = os.environ.get("XDG_RUNTIME_DIR") or f"{tempfile.gettempdir()}/couchcast-{os.getuid()}"
+    return Path(base) / "couchcast"
 
 
 def read_state() -> dict | None:
@@ -37,7 +37,7 @@ def read_state() -> dict | None:
         state = json.loads((state_dir() / "session.json").read_text())
     except (OSError, ValueError):
         return None
-    return state if _is_projector(state.get("pid")) else None
+    return state if _is_couchcast(state.get("pid")) else None
 
 
 def position(state: dict) -> float:
@@ -53,7 +53,7 @@ def stop(timeout: float = 15) -> bool:
         return False
     os.kill(state["pid"], signal.SIGTERM)
     deadline = time.monotonic() + timeout
-    while _is_projector(state["pid"]) and time.monotonic() < deadline:
+    while _is_couchcast(state["pid"]) and time.monotonic() < deadline:
         time.sleep(0.1)
     return True
 
@@ -62,12 +62,12 @@ def seek(target: float) -> float:
     """Ask the running session to continue from target seconds."""
     state = read_state()
     if not state:
-        raise ProjectorError("nothing is playing")
+        raise CouchcastError("nothing is playing")
     if not state["seekable"]:
-        raise ProjectorError(f"cannot seek in {state['title']}")
+        raise CouchcastError(f"cannot seek in {state['title']}")
     target = max(0.0, target)
     if target >= state["duration"]:
-        raise ProjectorError(f"that is past the end ({format_time(state['duration'])})")
+        raise CouchcastError(f"that is past the end ({format_time(state['duration'])})")
     (state_dir() / "seek").write_text(str(target))
     # So that a second jump counts from here while the player is still restarting.
     _write_state(state | {"start": target, "started": None})
@@ -79,9 +79,9 @@ def queue(sources: list[str]) -> None:
     """Add sources to the running session, to be played after what it already has."""
     state = read_state()
     if not state:
-        raise ProjectorError("nothing is playing, use projector play")
+        raise CouchcastError("nothing is playing, use couchcast play")
     if not state.get("queue"):
-        raise ProjectorError(f"{state['title']} takes no queue, use projector play")
+        raise CouchcastError(f"{state['title']} takes no queue, use couchcast play")
     with open(state_dir() / "queue", "a") as file:
         file.writelines(f"{source}\n" for source in sources)
 
@@ -89,7 +89,7 @@ def queue(sources: list[str]) -> None:
 def run(receiver, playlist, *, start: float = 0, options=(), verbose: bool = False, queued=None) -> None:
     """Play each entry in turn. An entry turns a start time into a Playback.
 
-    queued turns the sources added by `projector next` into further entries.
+    queued turns the sources added by `couchcast next` into further entries.
     """
     stop()
     folder = state_dir()
@@ -169,7 +169,7 @@ def pair(host: str) -> None:
             player.kill()
         player.wait()
     if not paired:
-        raise ProjectorError("pairing did not complete")
+        raise CouchcastError("pairing did not complete")
 
 
 def _entries(playlist, queued):
@@ -222,12 +222,12 @@ def _check(processes: list[subprocess.Popen], log_path: Path | None) -> None:
     if not failed:
         return
     if log_path is None:
-        raise ProjectorError("casting failed, see the output above")
+        raise CouchcastError("casting failed, see the output above")
     log = log_path.read_text(errors="replace")
     if any(message in log for message in PAIRING_ERRORS):
-        raise ProjectorError("the TV needs pairing. Run: projector pair")
+        raise CouchcastError("the TV needs pairing. Run: couchcast pair")
     tail = "\n".join(log.splitlines()[-8:])
-    raise ProjectorError(f"casting failed (full log: {log_path}):\n{tail}")
+    raise CouchcastError(f"casting failed (full log: {log_path}):\n{tail}")
 
 
 def _end(processes: list[subprocess.Popen], signalled: bool) -> None:
@@ -264,8 +264,8 @@ def _clear_state() -> None:
         (state_dir() / "session.json").unlink(missing_ok=True)
 
 
-def _is_projector(pid: int | None) -> bool:
+def _is_couchcast(pid: int | None) -> bool:
     try:
-        return b"projector" in Path(f"/proc/{pid}/cmdline").read_bytes()
+        return b"couchcast" in Path(f"/proc/{pid}/cmdline").read_bytes()
     except OSError:
         return False

@@ -1,5 +1,5 @@
 [project]
-name = "projector"
+name = "couchcast"
 version = "0.1.0"
 description = "Cast videos, audio, web links, images, slides and the desktop to an AirPlay TV"
 readme = "README.md"
@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-projector = "projector.cli:main"
+couchcast = "couchcast.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.11.16,<0.12.0"]

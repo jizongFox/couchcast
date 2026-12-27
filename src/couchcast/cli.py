@@ -1,4 +1,4 @@
-"""The projector command line."""
+"""The couchcast command line."""
 
 import argparse
 import os
@@ -10,7 +10,7 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
-from projector import ProjectorError, discovery, doubletake, media, session
+from couchcast import CouchcastError, discovery, doubletake, media, session
 
 PACTL_HINT = (
     "pactl is missing, and without it doubletake records the microphone instead of the "
@@ -39,14 +39,14 @@ def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument(
         "-d", "--device", default=argparse.SUPPRESS,
-        help="receiver name or IP address (default: $PROJECTOR_DEVICE, else discover)",
+        help="receiver name or IP address (default: $COUCHCAST_DEVICE, else discover)",
     )  # fmt: skip
     common.add_argument(
         "-v", "--verbose", action="store_true", default=argparse.SUPPRESS,
         help="show doubletake and ffmpeg output",
     )  # fmt: skip
     parser = argparse.ArgumentParser(
-        prog="projector",
+        prog="couchcast",
         description="Cast videos, audio, web links, images, slides and the desktop to an AirPlay TV.",
         parents=[common],
     )
@@ -83,12 +83,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
-    args.device = getattr(args, "device", None) or os.environ.get("PROJECTOR_DEVICE")
+    args.device = getattr(args, "device", None) or os.environ.get("COUCHCAST_DEVICE")
     args.verbose = getattr(args, "verbose", False)
     try:
         run(args)
-    except ProjectorError as error:
-        sys.exit(f"projector: {error}")
+    except CouchcastError as error:
+        sys.exit(f"couchcast: {error}")
     except KeyboardInterrupt:
         sys.exit(130)
 
@@ -139,11 +139,11 @@ def run(args: argparse.Namespace) -> None:
 def _play(args: argparse.Namespace) -> None:
     items = media.plan(args.sources)
     if (args.start or args.subs) and len(items) > 1:
-        raise ProjectorError("--start and --subs apply to a single video or audio file")
+        raise CouchcastError("--start and --subs apply to a single video or audio file")
     if (args.start or args.subs) and items[0].kind == "slides":
-        raise ProjectorError("--start and --subs do not apply to slides")
+        raise CouchcastError("--start and --subs do not apply to slides")
     receiver = discovery.resolve(args.device)
-    with tempfile.TemporaryDirectory(prefix="projector-") as work:
+    with tempfile.TemporaryDirectory(prefix="couchcast-") as work:
 
         def prepare(item, subtitles, start):
             return media.prepare(
@@ -164,7 +164,7 @@ def _play(args: argparse.Namespace) -> None:
 def _desktop(args: argparse.Namespace) -> None:
     silent = args.no_audio
     if not silent and not shutil.which("pactl"):
-        print(f"projector: casting without sound. {PACTL_HINT}", file=sys.stderr)
+        print(f"couchcast: casting without sound. {PACTL_HINT}", file=sys.stderr)
         silent = True
     receiver = discovery.resolve(args.device)
     print("choose the screen to share in the dialog that opens")
@@ -178,7 +178,7 @@ def _desktop(args: argparse.Namespace) -> None:
 
 def _computer_sound(args: argparse.Namespace) -> None:
     if not shutil.which("pactl"):
-        raise ProjectorError(PACTL_HINT)
+        raise CouchcastError(PACTL_HINT)
     session.run(
         discovery.resolve(args.device),
         [lambda _: media.Playback("the computer's sound")],

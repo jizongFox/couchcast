@@ -8,7 +8,7 @@ import pytest
 from conftest import ffmpeg
 from test_media import render
 
-from projector import media, prefetch
+from couchcast import media, prefetch
 
 
 @pytest.fixture(scope="module")

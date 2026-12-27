@@ -12,7 +12,7 @@ from functools import cache
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from projector import ProjectorError, prefetch
+from couchcast import CouchcastError, prefetch
 
 VIDEO = {".mp4", ".m4v", ".mkv", ".mov", ".webm", ".avi", ".ts", ".flv", ".wmv", ".mpg", ".mpeg", ".gif"}
 STREAMS = {".m3u8", ".mpd"}
@@ -72,7 +72,7 @@ def kind_of(source: str) -> str:
         return "video"
     if "audio" in types:
         return "audio"
-    raise ProjectorError(f"don't know how to play {source}")
+    raise CouchcastError(f"don't know how to play {source}")
 
 
 def plan(sources: list[str]) -> list[Item]:
@@ -80,7 +80,7 @@ def plan(sources: list[str]) -> list[Item]:
     items: list[Item] = []
     for source in sources:
         if not is_url(source) and not Path(source).is_file():
-            raise ProjectorError(f"no such file: {source}")
+            raise CouchcastError(f"no such file: {source}")
         kind = kind_of(source)
         if kind == "slides" and items and items[-1].kind == "slides":
             items[-1] = Item(kind, (*items[-1].sources, source))
@@ -112,13 +112,13 @@ def _video(source, workdir, start, subtitles, cookies) -> Playback:
     else:
         title, duration, inputs = _path_of(source).name, _duration(source), [(source, ())]
     if start and duration is None:
-        raise ProjectorError("--start needs a video of known length, not a live stream")
+        raise CouchcastError("--start needs a video of known length, not a live stream")
     _check_start(start, duration)
     seekable = duration is not None
 
     if subtitles:
         if is_url(source):
-            raise ProjectorError("--subs only works with local video files")
+            raise CouchcastError("--subs only works with local video files")
         command = _burn_subtitles(source, subtitles, workdir, start)
         return Playback(title, command, "-", duration=duration, seekable=seekable)
     if not start and not is_url(source):
@@ -171,9 +171,9 @@ def resolve_page(url: str, cookies: str | None = None):
             info = downloader.extract_info(url, download=False)
     except DownloadError as error:
         hint = "" if cookies else "\nIf the site asks to sign in, add --cookies-from-browser chrome"
-        raise ProjectorError(f"cannot read {url}: {error}{hint}") from None
+        raise CouchcastError(f"cannot read {url}: {error}{hint}") from None
     if "entries" in info:
-        raise ProjectorError("playlist links are not supported, pass the links of single videos")
+        raise CouchcastError("playlist links are not supported, pass the links of single videos")
     formats = info.get("requested_formats") or [info]
     inputs = [(f["url"], tuple(f.get("http_headers", {}).items())) for f in formats]
     duration = None if info.get("is_live") else info.get("duration")
@@ -182,7 +182,7 @@ def resolve_page(url: str, cookies: str | None = None):
 
 def _burn_subtitles(source: str, subtitles: str, workdir: Path, start: float) -> list[str]:
     if not Path(subtitles).is_file():
-        raise ProjectorError(f"no such subtitle file: {subtitles}")
+        raise CouchcastError(f"no such subtitle file: {subtitles}")
     # Links with plain names avoid ffmpeg's filter-argument escaping rules.
     video = workdir / f"video{_extension(source)}"
     video.symlink_to(Path(source).resolve())
@@ -262,7 +262,7 @@ def _document_pages(source: str, folder: Path) -> list[str]:
     _run(["pdftoppm", "-png", "-scale-to", "1920", source, str(folder / "page")])
     pages = sorted(str(page) for page in folder.glob("page*.png"))
     if not pages:
-        raise ProjectorError(f"no pages in {source}")
+        raise CouchcastError(f"no pages in {source}")
     return pages
 
 
@@ -305,13 +305,13 @@ def _duration(source: str) -> float | None:
 
 def _check_start(start: float, duration: float | None) -> None:
     if duration and start >= duration:
-        raise ProjectorError(f"start time is past the end ({duration:.0f} s)")
+        raise CouchcastError(f"start time is past the end ({duration:.0f} s)")
 
 
 def _run(command: list[str]) -> None:
     try:
         result = subprocess.run(command, capture_output=True, text=True, check=False)
     except FileNotFoundError:
-        raise ProjectorError(f"{command[0]} is not installed") from None
+        raise CouchcastError(f"{command[0]} is not installed") from None
     if result.returncode:
-        raise ProjectorError(f"{command[0]} failed: {result.stderr.strip()[-500:]}")
+        raise CouchcastError(f"{command[0]} failed: {result.stderr.strip()[-500:]}")

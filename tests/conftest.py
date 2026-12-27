@@ -25,7 +25,7 @@ def samples(tmp_path_factory):
     ffmpeg("-f", "lavfi", "-i", "color=blue:size=800x1200", "-frames:v", 1, folder / "tall.jpg")
     (folder / "movie.srt").write_text("1\n00:00:20,000 --> 00:00:25,000\n字幕测试 Subtitle\n")
     write_pdf(folder / "deck.pdf", pages=2)
-    (folder / "notes.txt").write_text("projector 文档测试\n")
+    (folder / "notes.txt").write_text("couchcast 文档测试\n")
     return folder
 
 

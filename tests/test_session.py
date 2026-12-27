@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from projector.cli import parse_time
+from couchcast.cli import parse_time
 
 FAKE_DOUBLETAKE = """#!{python}
 import os, signal, sys, time
@@ -37,7 +37,7 @@ def cli(tmp_path):
     fake.write_text(FAKE_DOUBLETAKE.format(python=sys.executable))
     fake.chmod(0o755)
     environment = os.environ | {
-        "PROJECTOR_DOUBLETAKE": str(fake),
+        "COUCHCAST_DOUBLETAKE": str(fake),
         "XDG_RUNTIME_DIR": str(tmp_path),
         "FAKE_LOG": str(tmp_path / "fake.log"),
     }
@@ -45,10 +45,10 @@ def cli(tmp_path):
 
     class Cli:
         log = tmp_path / "fake.log"
-        state = tmp_path / "projector" / "session.json"
+        state = tmp_path / "couchcast" / "session.json"
 
         def start(self, *arguments, **extra):
-            command = [sys.executable, "-m", "projector", "-d", "10.0.0.1", *arguments]
+            command = [sys.executable, "-m", "couchcast", "-d", "10.0.0.1", *arguments]
             process = subprocess.Popen(
                 command, env=environment | extra, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
             )
@@ -81,7 +81,7 @@ def cli(tmp_path):
     yield Cli()
     for process in started:
         if process.poll() is None:
-            process.terminate()  # lets projector end its player
+            process.terminate()  # lets couchcast end its player
             process.wait(timeout=20)
 
 
@@ -116,7 +116,7 @@ def test_seek_and_stop_a_running_session(cli, samples):
 
 SLOW_SOURCE = """
 import sys
-from projector import discovery, media, session
+from couchcast import discovery, media, session
 source = "import time; time.sleep({seconds}); print('data', flush=True); time.sleep(30)"
 playback = media.Playback("slow source", [sys.executable, "-c", source], "-")
 session.run(discovery.Receiver("tv", "10.0.0.1"), [lambda start: playback])
@@ -163,7 +163,7 @@ def test_ctrl_c_does_not_interrupt_the_player_twice(cli, samples):
     cli.wait_for(lambda: cli.lines("args"))
     time.sleep(0.5)
     # A terminal sends Ctrl+C to the whole process group. The player is signalled
-    # first here, so that a second signal from projector could not merge with it.
+    # first here, so that a second signal from couchcast could not merge with it.
     pgrep = ["pgrep", "-P", str(process.pid)]
     children = subprocess.run(pgrep, capture_output=True, text=True, check=False).stdout.split()
     for pid in children:
@@ -190,7 +190,7 @@ def test_next_plays_after_the_current_one(cli, samples):
     [
         # A normal Roku log mentions both pairing and a failed channel.
         ("pairing complete\n[EVENT] channel failed: connection reset", "casting failed"),
-        ("stdin carries video; pair with the receiver first", "projector pair"),
+        ("stdin carries video; pair with the receiver first", "couchcast pair"),
     ],
 )
 def test_failure_of_the_player_is_reported(cli, samples, log, message):

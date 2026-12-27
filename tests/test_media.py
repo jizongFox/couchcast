@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from projector import ProjectorError, media
+from couchcast import CouchcastError, media
 
 
 def render(playback, output, *limit):
@@ -55,7 +55,7 @@ def test_kind_of_links(source, kind):
 
 
 def test_missing_file_is_reported(tmp_path):
-    with pytest.raises(ProjectorError, match="no such file"):
+    with pytest.raises(CouchcastError, match="no such file"):
         media.plan([str(tmp_path / "absent.mp4")])
 
 
@@ -89,12 +89,12 @@ def test_stream_links_are_resolved_like_pages(monkeypatch, tmp_path):
     playback = media.prepare(item, tmp_path)
     assert "https://cdn.example.com/1080.m3u8" in playback.producer
     assert not playback.seekable and "-ss" not in playback.producer
-    with pytest.raises(ProjectorError, match="live"):
+    with pytest.raises(CouchcastError, match="live"):
         media.prepare(item, tmp_path, start=30)
 
 
 def test_start_past_the_end(samples, tmp_path):
-    with pytest.raises(ProjectorError, match="past the end"):
+    with pytest.raises(CouchcastError, match="past the end"):
         prepare(tmp_path, samples / "movie.mp4", start=90)
 
 

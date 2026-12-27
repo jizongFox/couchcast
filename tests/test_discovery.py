@@ -1,4 +1,4 @@
-from projector import discovery
+from couchcast import discovery
 
 
 def test_discovery_runs_on_this_network():

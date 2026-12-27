@@ -3,5 +3,5 @@
 __version__ = "0.1.0"
 
 
-class ProjectorError(Exception):
+class CouchcastError(Exception):
     """A failure that the command line reports without a traceback."""

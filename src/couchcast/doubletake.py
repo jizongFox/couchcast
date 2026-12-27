@@ -9,7 +9,7 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
-from projector import ProjectorError
+from couchcast import CouchcastError
 
 VERSION = "v0.7.0"
 # SHA-256 of the release archives, so a changed download is never executed.
@@ -21,22 +21,22 @@ ARCHIVES = {
 
 def installed_path() -> Path:
     data = Path(os.environ.get("XDG_DATA_HOME") or "~/.local/share").expanduser()
-    return data / "projector" / "doubletake"
+    return data / "couchcast" / "doubletake"
 
 
 def find() -> str:
-    candidates = (os.environ.get("PROJECTOR_DOUBLETAKE"), installed_path(), shutil.which("doubletake"))
+    candidates = (os.environ.get("COUCHCAST_DOUBLETAKE"), installed_path(), shutil.which("doubletake"))
     for candidate in candidates:
         if candidate and os.access(candidate, os.X_OK):
             return str(candidate)
-    raise ProjectorError("doubletake is not installed. Run: projector setup")
+    raise CouchcastError("doubletake is not installed. Run: couchcast setup")
 
 
 def install() -> Path:
     try:
         asset, digest = ARCHIVES[platform.machine()]
     except KeyError:
-        raise ProjectorError(f"no doubletake release for {platform.machine()}") from None
+        raise CouchcastError(f"no doubletake release for {platform.machine()}") from None
     url = (
         f"https://github.com/omarroth/doubletake/releases/download/{VERSION}/"
         f"doubletake-{VERSION}-{asset}.tar.gz"
@@ -44,7 +44,7 @@ def install() -> Path:
     with urllib.request.urlopen(url, timeout=120) as response:
         data = response.read()
     if hashlib.sha256(data).hexdigest() != digest:
-        raise ProjectorError(f"checksum mismatch for {url}")
+        raise CouchcastError(f"checksum mismatch for {url}")
     with tarfile.open(fileobj=io.BytesIO(data)) as archive:
         binary = archive.extractfile("usr/bin/doubletake").read()
     path = installed_path()
